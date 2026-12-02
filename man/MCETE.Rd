@@ -5,7 +5,7 @@
 Monte Carlo transmissions/receptions simulations for a L-limited End to End model
 }
 \description{
-This function compute the mean of the number of transmissions/receptions for End to End model with L-limited retransmissions per packet simulating via Monte Carlo.
+This function computes the mean of the number of transmissions/receptions for End to End model with at most L transmissions per packet simulating via Monte Carlo.
 }
 \usage{
 MCETE(p1, p2, L, N, M = 5000)
@@ -19,7 +19,7 @@ Data success probability
 ACK success probability
 }
   \item{L}{
-Maximum number of retransmissions
+Maximum number of end-to-end transmission trials per packet (use \code{L=Inf} for an unlimited number).
 }
   \item{N}{
 Number of Hops
@@ -29,7 +29,7 @@ Number of Monte Carlo Simulations
 }
 }
 \value{
-The ouput is a matrix containing the following values:
+The output is a matrix containing the following values:
 
 \item{1}{MC Success Probability}
 \item{2}{MC Mean Data Transmissions}
@@ -52,7 +52,7 @@ Christian E. Galarza and Jonathan M. Olate
 }
 \examples{
 #Monte Carlo simulations for an N=5 End to End system
-#with limited L=7 retransmission per hop
+#with limited L=7 transmissions
 
 MCETE(p1=0.65,p2=0.4,L=7,N=5)
 }

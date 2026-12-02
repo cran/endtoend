@@ -1,15 +1,20 @@
 Package: endtoend
 Type: Package
 Title: Transmissions and Receptions in an End to End Network
-Version: 2.29
-Date: 2019-06-07
-Author: Christian E. Galarza, Jonathan M. Olate
-Maintainer: Christian E. Galarza <cgalarza88@gmail.com>
-Description: Computes the expectation of the number of transmissions and receptions considering an End-to-End transport model with limited number of retransmissions per packet. It provides theoretical results and also estimated values based on Monte Carlo simulations. It is also possible to consider random data and ACK probabilities.
+Version: 2.30
+Date: 2026-12-01
+Authors@R: c(
+    person("Christian E.", "Galarza", email = "cgalarza88@gmail.com", role = c("aut", "cre")),
+    person("Jonathan M.", "Olate", role = "aut"))
+Description: Computes the expectation of the number of transmissions and receptions considering an End-to-End transport model with a limited number of end-to-end transmission trials per packet. It provides theoretical results, computed with numerically stable expressions, and also estimated values based on Monte Carlo simulations. It is also possible to consider random data and ACK probabilities.
 License: GPL (>= 2)
-Imports: pastecs, ggplot2
-Suggests: hopbyhop, Opportunistic
+Encoding: UTF-8
+Imports: pastecs, ggplot2 (>= 3.4.0)
+Suggests: hopbyhop
 NeedsCompilation: no
-Packaged: 2019-07-06 19:32:06 UTC; cgala
+Packaged: 2026-12-02 14:44:51 UTC; chedgala
+Author: Christian E. Galarza [aut, cre],
+  Jonathan M. Olate [aut]
+Maintainer: Christian E. Galarza <cgalarza88@gmail.com>
 Repository: CRAN
-Date/Publication: 2019-07-06 22:04:53 UTC
+Date/Publication: 2026-12-02 15:20:07 UTC

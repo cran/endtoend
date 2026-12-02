@@ -5,7 +5,7 @@
 Theoretical transmissions/receptions for a L-limited End to End model
 }
 \description{
-This function computes the expected value of the number of transmissions/receptions for End to End model with L-limited retransmissions per packet.
+This function computes the expected value of the number of transmissions/receptions for End to End model with at most L transmissions per packet.
 }
 \usage{
 ETE(p1, p2, L, N)
@@ -19,7 +19,7 @@ Data success probability
 ACK success probability
 }
   \item{L}{
-Maximum number of retransmissions.
+Maximum number of end-to-end transmission trials per packet (use \code{L=Inf} for an unlimited number).
 }
   \item{N}{
 Number of Hops
@@ -30,7 +30,7 @@ Number of Hops
 When there is no limitation, \code{L} value must be set as \code{L=Inf}.
 }
 \value{
-The ouput is a matrix containing the following values:
+The output is a matrix containing the following values:
 
 \item{1}{Success Probability}
 \item{2}{Expected Data Transmissions}
@@ -52,7 +52,7 @@ Christian E. Galarza and Jonathan M. Olate
 \code{\link{MCETE}},\code{\link{stochastic_ETE}}
 }
 \examples{
-#An N=5 End to End system with limited L=7 retransmission per hop
+#An N=5 End to End system with limited L=7 transmissions
 ETE(p1=0.65,p2=0.4,L=7,N=5)
 
 #An unlimited N=5 End to End system

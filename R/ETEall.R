@@ -1,8 +1,42 @@
-globalVariables(c("..count..","..density..","ind", "values",
+globalVariables(c("count","density","ind", "values",
                   "Success Probability", "Expected Data Transmissions",
                   "Expected ACK Transmissions", "Expected Total Transmissions",
                   "Expected Data Receptions", "Expected ACK Receptions",
                   "Expected Total Receptions"))
+
+# histogram breaks that remain valid when the variable is (almost) constant
+.brks <- function(x, n = 17)
+{
+  r <- range(x)
+  if (diff(r) <= 0) r <- r + c(-0.5, 0.5)*max(1e-8, abs(r[1])*1e-6)
+  seq(r[1], r[2], length.out = max(2, n))
+}
+
+####################################################################################
+# Numerically stable core (statistical revision, 2026)
+# - finite sums instead of rational forms (no catastrophic cancellation)
+# - no asymptotic (N = Inf) fallback: exact values for every p1, p2, L, N
+####################################################################################
+.geomK <- function(x, L)
+{
+  # E[number of trials] = sum_{k=0}^{L-1} (1-x)^k  (L < Inf)  or  1/x  (L = Inf)
+  if (L == Inf) return(1/x)
+  if (x == 0) return(L)
+  -expm1(L*log1p(-x))/x
+}
+.ete_core <- function(p1, p2, L, N)
+{
+  x   <- (p1*p2)^N
+  K   <- .geomK(x, L)
+  BN1 <- sum(p1^(0:(N-1)))
+  BN2 <- sum(p2^(0:(N-1)))
+  ETData     <- BN1*K
+  ETACK      <- (p1^N)*BN2*K
+  REC_ETData <- p1*ETData
+  REC_ETACK  <- p2*ETACK
+  PrS <- if (L == Inf) 1 else -expm1(L*log1p(-p1^N))
+  c(PrS, ETData, ETACK, ETData + ETACK, REC_ETData, REC_ETACK, REC_ETData + REC_ETACK)
+}
 
 ####################################################################################
 #THEORETICAL
@@ -12,7 +46,7 @@ ETE <- function(p1,p2,L,N)
 {
   if(p1 >= 1 | p1 <= 0) stop("p1 must be a real number in (0,1)")
   if(p2 >= 1 | p2 <= 0) stop("p2 must be a real number in (0,1)")
-  if(L != Inf && (L%%1!=0 | L<0)) stop("L must be a positive integer")
+  if(L != Inf && (L%%1!=0 | L<1)) stop("L must be a positive integer or Inf")
   if(N%%1!=0 | N<1) stop("N must be a positive integer")
 
   cat("   ","\n")
@@ -27,58 +61,9 @@ ETE <- function(p1,p2,L,N)
   cat(paste("Number of Hops                   N  = ",N),"\n")
   cat("   ","\n")
 
-  pp = p1*p2
-
-  if(L==Inf)
-  {
-    ETData = ((1 - p1^N)/(1-p1)) * ((1)/(p1*p2)^N)
-    ETACK  = ((p1^N)*((1 - p2^N)/(1-p2))) * ((1)/(p1*p2)^N)
-    ETS    = ETData + ETACK
-
-    # ETDataV = diff(c(0,((1 - p1^seq(1,N))/(1-p1)) * ((1)/(p1*p2)^seq(1,N))))
-    # ETACKV  = diff(c(0,((p1^seq(1,N))*((1 - p2^seq(1,N))/(1-p2))) * ((1)/(p1*p2)^seq(1,N))))
-    # ETSV    = ETDataT + ETACKT
-
-    REC_ETData = p1*((1 - p1^N)/(1-p1)) * ((1)/(p1*p2)^N)
-    REC_ETACK  = p2 * ((p1^N)*((1 - p2^N)/(1-p2))) * ((1)/(p1*p2)^N)
-    REC_ETS    = REC_ETData + REC_ETACK
-
-    # REC_ETDataV = diff(c(0,p1*((1 - p1^seq(1,N))/(1-p1)) * ((1)/(p1*p2)^seq(1,N))))
-    # REC_ETACKV  = diff(c(0,p2 * ((p1^seq(1,N))*((1 - p2^seq(1,N))/(1-p2))) * ((1)/(p1*p2)^seq(1,N))))
-    # REC_ETSV    = REC_ETDataV + REC_ETACKV
-  }else
-  {
-    if((p1*p2)<0.05)
-    {
-      ETData = L/(1-p1)
-      ETACK  = 0
-      ETS    = ETData + ETACK
-
-      REC_ETData = (p1*L)/(1-p1)
-      REC_ETACK  = 0
-      REC_ETS    = (p1*L)/(1-p1)
-    }else{
-    ETData = ((1 - p1^N)/(1-p1)) * ((1 - (1-(p1*p2)^N)^L)/(p1*p2)^N)
-    ETACK  = ((p1^N)*((1 - p2^N)/(1-p2))) * ((1 - (1-(p1*p2)^N)^L)/(p1*p2)^N)
-    ETS    = ETData + ETACK
-
-    # ETDataV = diff(c(0,((1 - p1^seq(1,N))/(1-p1)) * ((1 - (1-(p1*p2)^seq(1,N))^L)/(p1*p2)^seq(1,N))))
-    # ETACKV  = diff(c(0,((p1^seq(1,N))*((1 - p2^seq(1,N))/(1-p2))) * ((1 - (1-(p1*p2)^seq(1,N))^L)/(p1*p2)^seq(1,N))))
-    # ETSV    = ETDataT + ETACKT
-
-    REC_ETData = p1*((1 - p1^N)/(1-p1)) * ((1 - (1-(p1*p2)^N)^L)/(p1*p2)^N)
-    REC_ETACK  = p2 * ((p1^N)*((1 - p2^N)/(1-p2))) * ((1 - (1-(p1*p2)^N)^L)/(p1*p2)^N)
-    REC_ETS    = REC_ETData + REC_ETACK
-
-    # REC_ETDataV = diff(c(0,p1*((1 - p1^seq(1,N))/(1-p1)) * ((1 - (1-(p1*p2)^seq(1,N))^L)/(p1*p2)^seq(1,N))))
-    # REC_ETACKV  = diff(c(0,p2 * ((p1^seq(1,N))*((1 - p2^seq(1,N))/(1-p2))) * ((1 - (1-(p1*p2)^seq(1,N))^L)/(p1*p2)^seq(1,N))))
-    # REC_ETSV    = REC_ETDataV + REC_ETACKV
-    }
-  }
-
-  # Pr1    = 1-(1-p1)^L
-  PrS    = 1-(1-p1^N)^L
-  # PrSV   = 1-(1-p1^seq(1,N))^L
+  v = .ete_core(p1, p2, L, N)
+  PrS = v[1]; ETData = v[2]; ETACK = v[3]; ETS = v[4]
+  REC_ETData = v[5]; REC_ETACK = v[6]; REC_ETS = v[7]
 
   res    = round(matrix(data = c(c(PrS),c(ETData),c(ETACK),c(ETS),c(REC_ETData),c(REC_ETACK),c(REC_ETS)),nrow = 7,ncol = 1,byrow = T),4)
   rownames(res)=c("Success Probability",
@@ -101,9 +86,9 @@ MCETE = function(p1,p2,L,N,M=5000)
 {
   if(p1 >= 1 | p1 <= 0) stop("p1 must be a real number in (0,1)")
   if(p2 >= 1 | p2 <= 0) stop("p2 must be a real number in (0,1)")
-  if(L != Inf && (L%%1!=0 | L<0)) stop("L must be a positive integer")
+  if(L != Inf && (L%%1!=0 | L<1)) stop("L must be a positive integer or Inf")
   if(N%%1!=0 | N<1) stop("N must be a positive integer")
-  if(M%%1!=0 | M<1) stop("N must be a positive integer")
+  if(M%%1!=0 | M<1) stop("M must be a positive integer")
 
   cat("   ","\n")
   cat("###########################################","\n")
@@ -207,42 +192,12 @@ MCETE = function(p1,p2,L,N,M=5000)
 
 
 ETE0 = function (p1, p2, L, N){
-  pp = p1 * p2
-  if (L == Inf) {
-    ETData = ((1 - p1^N)/(1 - p1)) * ((1)/(p1 * p2)^N)
-    ETACK = ((p1^N) * ((1 - p2^N)/(1 - p2))) * ((1)/(p1 *
-                                                       p2)^N)
-    ETS = ETData + ETACK
-    REC_ETData = p1 * ((1 - p1^N)/(1 - p1)) * ((1)/(p1 *
-                                                      p2)^N)
-    REC_ETACK = p2 * ((p1^N) * ((1 - p2^N)/(1 - p2))) * ((1)/(p1 *
-                                                                p2)^N)
-    REC_ETS = REC_ETData + REC_ETACK
-  }else {
-    if ((p1 * p2) < 0.05) {
-      ETData = L/(1 - p1)
-      ETACK = 0
-      ETS = ETData + ETACK
-      REC_ETData = (p1 * L)/(1 - p1)
-      REC_ETACK = 0
-      REC_ETS = (p1 * L)/(1 - p1)
-    }else {
-      ETData = ((1 - p1^N)/(1 - p1)) * ((1 - (1 - (p1 *
-                                                     p2)^N)^L)/(p1 * p2)^N)
-      ETACK = ((p1^N) * ((1 - p2^N)/(1 - p2))) * ((1 -
-                                                     (1 - (p1 * p2)^N)^L)/(p1 * p2)^N)
-      ETS = ETData + ETACK
-      REC_ETData = p1 * ((1 - p1^N)/(1 - p1)) * ((1 - (1 -
-                                                         (p1 * p2)^N)^L)/(p1 * p2)^N)
-      REC_ETACK = p2 * ((p1^N) * ((1 - p2^N)/(1 - p2))) *
-        ((1 - (1 - (p1 * p2)^N)^L)/(p1 * p2)^N)
-      REC_ETS = REC_ETData + REC_ETACK
-    }
-  }
-  PrS = 1 - (1 - p1^N)^L
-  res = round(matrix(data = c(c(PrS), c(ETData), c(ETACK),
-                              c(ETS), c(REC_ETData), c(REC_ETACK), c(REC_ETS)), nrow = 7,
-                     ncol = 1, byrow = T), 4)
+  v = .ete_core(p1, p2, L, N)
+  PrS = v[1]; ETData = v[2]; ETACK = v[3]; ETS = v[4]
+  REC_ETData = v[5]; REC_ETACK = v[6]; REC_ETS = v[7]
+  res = matrix(data = c(c(PrS), c(ETData), c(ETACK),
+                        c(ETS), c(REC_ETData), c(REC_ETACK), c(REC_ETS)), nrow = 7,
+               ncol = 1, byrow = T)  # no rounding: averaged by stochastic_ETE()
   # rownames(res) = c("Success Probability", "Expected Data Transmissions",
   #                   "Expected ACK Transmissions", "Expected Total Transmissions",
   #                   "Expected Data Receptions", "Expected ACK Receptions",
@@ -252,8 +207,8 @@ ETE0 = function (p1, p2, L, N){
 }
 
 
-stochastic_ETE = function(dist1,p11,p12,dist2,p21,p22,L,N,M=10^5,printout=TRUE,plotspdf=TRUE){
-  if(L != Inf && (L%%1!=0 | L<0)) stop("L must be a positive integer")
+stochastic_ETE = function(dist1,p11,p12,dist2,p21,p22,L,N,M=10^5,printout=TRUE,plotspdf=FALSE){
+  if(L != Inf && (L%%1!=0 | L<1)) stop("L must be a positive integer or Inf")
   if(N%%1!=0 | N<1) stop("N must be a positive integer")
   if(dist1 == "uniform"){
     p1 = runif(M,p11,p12)
@@ -270,7 +225,7 @@ stochastic_ETE = function(dist1,p11,p12,dist2,p21,p22,L,N,M=10^5,printout=TRUE,p
     if(dist2 == "beta"){
       p2 = rbeta(M,p21,p22)
     }else{
-      stop("p1 distribution must be either 'uniform' or 'beta'.")
+      stop("p2 distribution must be either 'uniform' or 'beta'.")
     }
   }
 
@@ -292,8 +247,8 @@ stochastic_ETE = function(dist1,p11,p12,dist2,p21,p22,L,N,M=10^5,printout=TRUE,p
   stats = as.data.frame(t(stat.desc(df))[,-c(1:3)])
 
   p1 = ggplot(df,aes(p1)) +
-    geom_histogram(aes(y=..density.., fill = "p1"),alpha = 0.4,color="gray40",breaks = seq(min(p1),max(p1),length.out = round(diff(range(p1))/0.0625)+1)) +
-    geom_histogram(aes(x = p2, y = ..density..,fill = "p2"),alpha = 0.4,color="gray40",breaks = seq(min(p2),max(p2),length.out = round(diff(range(p2))/0.0625)+1))+
+    geom_histogram(aes(y = after_stat(density), fill = "p1"),alpha = 0.4,color="gray40",breaks = .brks(p1, round(diff(range(p1))/0.0625)+1)) +
+    geom_histogram(aes(x = p2, y = after_stat(density), fill = "p2"),alpha = 0.4,color="gray40",breaks = .brks(p2, round(diff(range(p2))/0.0625)+1))+
     theme(axis.title.x=element_blank(),
           axis.ticks.x=element_blank()) +
     labs(fill = "")+
@@ -304,72 +259,72 @@ stochastic_ETE = function(dist1,p11,p12,dist2,p21,p22,L,N,M=10^5,printout=TRUE,p
     theme_classic()
 
   p2 = ggplot(df,aes(x=`Success Probability`)) +
-    geom_histogram(aes(y = (..count..)/sum(..count..)),alpha = 0.2,color="gray40",fill = 1,
-                   breaks = seq(min(df$`Success Probability`),max(df$`Success Probability`),length.out = 17)) +
+    geom_histogram(aes(y = after_stat(count)/sum(after_stat(count))),alpha = 0.2,color="gray40",fill = 1,
+                   breaks = .brks(df$`Success Probability`)) +
     theme(axis.title.x=element_blank(),
           axis.ticks.x=element_blank())+
-    geom_vline(xintercept = outsum[1],color="gray40",lwd=1.2)  +
+    geom_vline(xintercept = outsum[1],color="gray40",linewidth=1.2)  +
     ggtitle(paste("Success Probability (mean = ",round(outsum[1],3),")",sep = "")) +
     ylab("relative frequency")+ theme_classic()
 
 
   p3 = ggplot(df,aes(x=`Expected Data Transmissions`)) +
-    geom_histogram(aes(y = (..count..)/sum(..count..)),alpha = 0.2,color="gray40",fill = 2,
-                   breaks = seq(min(df$`Expected Data Transmissions`),max(df$`Expected Data Transmissions`),length.out = 17)) +
+    geom_histogram(aes(y = after_stat(count)/sum(after_stat(count))),alpha = 0.2,color="gray40",fill = 2,
+                   breaks = .brks(df$`Expected Data Transmissions`)) +
     theme(axis.title.x=element_blank(),
           axis.ticks.x=element_blank()) +
-    geom_vline(xintercept = outsum[2],color="gray40",lwd=1.2)  +
+    geom_vline(xintercept = outsum[2],color="gray40",linewidth=1.2)  +
     ggtitle(paste("Expected Data Transmissions (mean = ",round(outsum[2],3),")",sep = "")) +
     ylab("relative frequency") +
     theme_classic()
 
   p4 = ggplot(df,aes(x=`Expected ACK Transmissions`)) +
-    geom_histogram(aes(y = (..count..)/sum(..count..)),alpha = 0.2,color="gray40",fill = 3,
-                   breaks = seq(min(df$`Expected ACK Transmissions`),max(df$`Expected ACK Transmissions`),length.out = 17)) +
+    geom_histogram(aes(y = after_stat(count)/sum(after_stat(count))),alpha = 0.2,color="gray40",fill = 3,
+                   breaks = .brks(df$`Expected ACK Transmissions`)) +
     theme(axis.title.x=element_blank(),
           axis.ticks.x=element_blank()) +
-    geom_vline(xintercept = outsum[3],color="gray40",lwd=1.2)  +
+    geom_vline(xintercept = outsum[3],color="gray40",linewidth=1.2)  +
     ggtitle(paste("Expected ACK Transmissions (mean = ",round(outsum[3],3),")",sep = "")) +
     ylab("relative frequency") +
     theme_classic()
 
   p5 = ggplot(df,aes(x=`Expected Total Transmissions`)) +
-    geom_histogram(aes(y = (..count..)/sum(..count..)),alpha = 0.2,color="gray40",fill = 4,
-                   breaks = seq(min(df$`Expected Total Transmissions`),max(df$`Expected Total Transmissions`),length.out = 17)) +
+    geom_histogram(aes(y = after_stat(count)/sum(after_stat(count))),alpha = 0.2,color="gray40",fill = 4,
+                   breaks = .brks(df$`Expected Total Transmissions`)) +
     theme(axis.title.x=element_blank(),
           axis.ticks.x=element_blank()) +
-    geom_vline(xintercept = outsum[4],color="gray40",lwd=1.2)  +
+    geom_vline(xintercept = outsum[4],color="gray40",linewidth=1.2)  +
     ggtitle(paste("Expected Total Transmissions (mean = ",round(outsum[4],3),")",sep = "")) +
     ylab("relative frequency") +
     theme_classic()
 
   p6 = ggplot(df,aes(x=`Expected Data Receptions`)) +
-    geom_histogram(aes(y = (..count..)/sum(..count..)),alpha = 0.2,color="gray40",fill = 5,
-                   breaks = seq(min(df$`Expected Data Receptions`),max(df$`Expected Data Receptions`),length.out = 17)) +
+    geom_histogram(aes(y = after_stat(count)/sum(after_stat(count))),alpha = 0.2,color="gray40",fill = 5,
+                   breaks = .brks(df$`Expected Data Receptions`)) +
     theme(axis.title.x=element_blank(),
           axis.ticks.x=element_blank()) +
-    geom_vline(xintercept = outsum[5],color="gray40",lwd=1.2)  +
+    geom_vline(xintercept = outsum[5],color="gray40",linewidth=1.2)  +
     ggtitle(paste("Expected Data Receptions (mean = ",round(outsum[5],3),")",sep = "")) +
     ylab("relative frequency") +
     theme_classic()
 
   p7 = ggplot(df,aes(x=`Expected ACK Receptions`)) +
-    geom_histogram(aes(y = (..count..)/sum(..count..)),alpha = 0.2,color="gray40",fill = 6,
-                   breaks = seq(min(df$`Expected ACK Receptions`),max(df$`Expected ACK Receptions`),length.out = 17)) +
+    geom_histogram(aes(y = after_stat(count)/sum(after_stat(count))),alpha = 0.2,color="gray40",fill = 6,
+                   breaks = .brks(df$`Expected ACK Receptions`)) +
     theme(axis.title.x=element_blank(),
           axis.ticks.x=element_blank()) +
-    geom_vline(xintercept = outsum[6],color="gray40",lwd=1.2)  +
+    geom_vline(xintercept = outsum[6],color="gray40",linewidth=1.2)  +
     ggtitle(paste("Expected ACK Receptions (mean = ",round(outsum[6],3),")",sep = "")) +
     ylab("relative frequency") +
     theme_classic()
 
 
   p8 = ggplot(df,aes(x=`Expected Total Receptions`)) +
-    geom_histogram(aes(y = (..count..)/sum(..count..)),alpha = 0.2,color="gray40",fill = 7,
-                   breaks = seq(min(df$`Expected Total Receptions`),max(df$`Expected Total Receptions`),length.out = 17)) +
+    geom_histogram(aes(y = after_stat(count)/sum(after_stat(count))),alpha = 0.2,color="gray40",fill = 7,
+                   breaks = .brks(df$`Expected Total Receptions`)) +
     theme(axis.title.x=element_blank(),
           axis.ticks.x=element_blank()) +
-    geom_vline(xintercept = outsum[7],color="gray40",lwd=1.2)  +
+    geom_vline(xintercept = outsum[7],color="gray40",linewidth=1.2)  +
     ggtitle(paste("Expected Total Receptions (mean = ",round(outsum[7],3),")",sep = "")) +
     ylab("relative frequency") +
     theme_classic()

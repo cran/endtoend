@@ -5,10 +5,10 @@
 Random Probabilities Monte Carlo transmissions/receptions simulations for a L-limited End to End model
 }
 \description{
-This function compute the mean of the number of transmissions/receptions for End to End model with L-limited retransmissions per packet simulating via Monte Carlo.
+This function computes the mean of the number of transmissions/receptions for End to End model with at most L transmissions per packet simulating via Monte Carlo.
 }
 \usage{
-stochastic_ETE(dist1,p11,p12,dist2,p21,p22,L,N,M=10^5,printout=TRUE,plotspdf=TRUE)
+stochastic_ETE(dist1,p11,p12,dist2,p21,p22,L,N,M=10^5,printout=TRUE,plotspdf=FALSE)
 }
 %- maybe also 'usage' for other objects documented here.
 \arguments{
@@ -16,22 +16,22 @@ stochastic_ETE(dist1,p11,p12,dist2,p21,p22,L,N,M=10^5,printout=TRUE,plotspdf=TRU
 For the data success probability: probability density function. Options are "uniform" and "beta".
 }
   \item{p11}{
-For the data success probability: lower limit of the uniform distribution (\code{dist1 == "uniform"}) or shape1 (alpha) paremeter of a Beta distribution (\code{dist1 == "beta"}).
+For the data success probability: lower limit of the uniform distribution (\code{dist1 == "uniform"}) or shape1 (alpha) parameter of a Beta distribution (\code{dist1 == "beta"}).
 }
  \item{p12}{
-For the data success probability: upper limit of the uniform distribution (\code{dist1 == "uniform"}) or shape2 (beta) paremeter of a Beta distribution (\code{dist1 == "beta"}).
+For the data success probability: upper limit of the uniform distribution (\code{dist1 == "uniform"}) or shape2 (beta) parameter of a Beta distribution (\code{dist1 == "beta"}).
 }
  \item{dist2}{
 For the ACK success probability: probability density function. Options are "uniform" and "beta".
 }
   \item{p21}{
-For the ACK success probability: lower limit of the uniform distribution (\code{dist1 == "uniform"}) or shape1 (alpha) paremeter of a Beta distribution (\code{dist1 == "beta"}).
+For the ACK success probability: lower limit of the uniform distribution (\code{dist2 == "uniform"}) or shape1 (alpha) parameter of a Beta distribution (\code{dist2 == "beta"}).
 }
  \item{p22}{
-For the ACK success probability: upper limit of the uniform distribution (\code{dist1 == "uniform"}) or shape2 (beta) paremeter of a Beta distribution (\code{dist1 == "beta"}).
+For the ACK success probability: upper limit of the uniform distribution (\code{dist2 == "uniform"}) or shape2 (beta) parameter of a Beta distribution (\code{dist2 == "beta"}).
 }
   \item{L}{
-Maximum number of retransmissions
+Maximum number of end-to-end transmission trials per packet (use \code{L=Inf} for an unlimited number).
 }
   \item{N}{
 Number of Hops
@@ -43,11 +43,11 @@ Number of Monte Carlo Simulations
 If \code{TRUE} (by default), the function prints some outputs and plots
 }
   \item{plotspdf}{
-If \code{TRUE} (by default), the function exports all plots in pdf in the working directory
+If \code{TRUE}, the function exports all plots to a pdf file in the working directory. Default is \code{FALSE}
 }
 }
 \value{
-The ouput is a matrix containing two elements:
+The output is a list containing two elements:
 
 \item{data}{a dataframe containing all Monte Carlo replications}
 \item{stats}{descriptive statistics}
@@ -75,7 +75,7 @@ Christian E. Galarza and Jonathan M. Olate
 }
 \examples{
 #Monte Carlo simulations for an N=5 End to End system
-#with limited L=7 retransmission per hop
+#with limited L=7 transmissions
 
 #We now consider p1 ~ Uniform(0.2,0.6)
 dist1 = "uniform"
@@ -92,7 +92,7 @@ out = stochastic_ETE(dist1,p11,p12,dist2,p21,p22,L=7,N=5,M=5*10^3,printout=FALSE
 out$data  #simulations
 out$stats #resume
 
-#uncommnet next line for outputs plots and pdf file
+#uncomment next line for printed outputs and plots
 #out = stochastic_ETE(dist1,p11,p12,dist2,p21,p22,L=7,N=5,M=5*10^3)
 }
 % Add one or more standard keywords, see file 'KEYWORDS' in the
